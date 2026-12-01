@@ -1,0 +1,32 @@
+// 统一把 Maven 仓库指向国内镜像。
+// 用法：gradlew.bat -I init-mirrors.gradle assembleDebug
+// 原因：本机 dl.google.com / repo1.maven.org 不可达，而 Capacitor 自带的
+// capacitor/build.gradle 与 capacitor-cordova-android-plugins/build.gradle
+// 在 buildscript 里硬写了 google() / mavenCentral()，只改根 build.gradle 管不到它们。
+// init 脚本在项目脚本求值前执行，加入的仓库排在 google() 之前，解析会先命中镜像。
+
+def mirrors = [
+    'https://maven.aliyun.com/repository/google',
+    'https://maven.aliyun.com/repository/central',
+    'https://maven.aliyun.com/repository/gradle-plugin',
+    'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/'
+]
+
+allprojects { proj ->
+    proj.buildscript {
+        repositories {
+            mirrors.each { u -> maven { url u } }
+        }
+    }
+    proj.repositories {
+        mirrors.each { u -> maven { url u } }
+    }
+
+    // AGP 8.7 默认要求 build-tools 34.0.0，本机只装了 36.x，而 dl.google.com 不通装不了旧版。
+    // 对所有 android 模块统一抬到本机版本，capacitor-android 这类第三方模块也覆盖到。
+    ['com.android.application', 'com.android.library'].each { id ->
+        proj.plugins.withId(id) {
+            proj.android.buildToolsVersion = '36.1.0'
+        }
+    }
+}

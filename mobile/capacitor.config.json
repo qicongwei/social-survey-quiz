@@ -1,0 +1,11 @@
+{
+  "appId": "com.qicongwei.ssq",
+  "appName": "社会调查背诵题库",
+  "webDir": "www",
+  "backgroundColor": "#f6f7fb",
+  "android": {
+    "backgroundColor": "#f6f7fb",
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

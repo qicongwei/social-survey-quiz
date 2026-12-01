@@ -1,18 +1,24 @@
 # 社会调查背诵题库
 
-《社会调查教程》课程题库的离线背诵工具。把 5 个 Word 题库（394 题）转成一个按记忆规律推题的 Windows 桌面应用。
+《社会调查教程》课程题库的离线背诵工具。把 5 个 Word 题库（394 题）转成一个按记忆规律推题的背诵应用，提供 Windows 桌面版与安卓版。
 
-Electron 33 + 原生 HTML/CSS/JS，无前端框架、无构建步骤。
+Electron 33（桌面）+ Capacitor 7（安卓壳）；前端是原生 HTML/CSS/JS，无框架、无构建步骤，两个平台共用同一套界面代码。
 
 ## 下载
 
-Windows 64 位：到 [Releases](https://github.com/qicongwei/social-survey-quiz/releases/latest) 下载 `social-survey-quiz-v*-win32-x64.zip`（约 110 MB），解压后双击文件夹里的 `社会调查背诵题库.exe`。
+**Windows 64 位**：到 [Releases](https://github.com/qicongwei/social-survey-quiz/releases/latest) 下载 `social-survey-quiz-v*-win32-x64.zip`（约 110 MB），解压后双击文件夹里的 `社会调查背诵题库.exe`。
 
 - **整个文件夹一起用**，exe 依赖同目录的 dll 与 `resources/`，单独复制 exe 到别处跑不起来
 - 免安装、不联网，进度存在 `%APPDATA%\社会调查背诵题库\progress.json`
 - 首次运行若弹「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」（未做数字签名，属正常现象）
 
-想自行构建或改代码见下方「开发运行」。
+**安卓 6.0 及以上**：下载 `ssq-android-v*.apk`（约 4 MB），在平板上打开安装。
+
+- 需要允许「安装未知来源应用」；同样是调试签名，系统可能提示风险，属正常
+- 进度存在应用私有目录，**与电脑版不互通**（两边各自独立记录）
+- 界面按手机/平板竖屏做了适配，触屏可完成全部练习；顶栏的按键提示（如「按 1–4 选择」）在触屏上可忽略，直接用手指点
+
+想自行构建或改代码见下方「开发运行」与「打包」。
 
 ![练习](docs/preview.png)
 
@@ -99,6 +105,10 @@ Windows 64 位：到 [Releases](https://github.com/qicongwei/social-survey-quiz/
 │       ├── js/theme-boot.js     启动前预置主题（防闪白）
 │       ├── js/app.js            答题状态机与视图
 │       └── data/questions.js    题库内联副本
+├── mobile/                      安卓壳（Capacitor，复用 app/renderer）
+│   ├── capacitor.config.json    包名 com.qicongwei.ssq
+│   ├── scripts/sync-web.js      把 app/renderer 整目录拷到 mobile/www
+│   └── android/                 Gradle 工程（构建产物不入库）
 └── 使用说明.txt
 ```
 
@@ -117,10 +127,7 @@ npm start
 ```bash
 cd app
 python ../_tools/make_icon.py          # 生成 assets/icon.ico
-set ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
-node_modules\.bin\electron-packager . 社会调查背诵题库 ^
-  --platform=win32 --arch=x64 --out=..\dist --overwrite ^
-  --icon=assets/icon.ico --asar --ignore=_shot --ignore=_test
+npm run pack                           # 内部已带 npmmirror 镜像与 ignore 规则
 ```
 
 打包产物约 269 MB，须整目录分发（exe 依赖同目录 dll 与 resources）。
@@ -139,6 +146,31 @@ python _tools\make_zip.py
 ```
 
 > 附件名保持 ASCII：GitHub Release 会静默剥离 `?name=` 里的非 ASCII 字符。
+
+## 打包 · 安卓
+
+前置：JDK 21 与 Android SDK（platform 36、build-tools 36.x）。本机为 `D:\40_Runtime\jdk21` 与 `D:\40_Runtime\android-sdk`。
+
+```bash
+cd mobile
+npm install --registry=https://registry.npmmirror.com
+npm run build                                # 拷 app/renderer → www，再 cap sync
+python ../_tools/patch_android_mirror.py     # 镜像 / SDK / buildTools 补丁（幂等）
+python ../_tools/make_android_icons.py       # 生成各密度 launcher 图标
+cd android
+gradlew.bat -I init-mirrors.gradle assembleDebug
+# → android/app/build/outputs/apk/debug/app-debug.apk（约 4 MB）
+```
+
+本机有三处不满足默认条件，必须先打补丁，否则构建直接失败：
+
+| 约束 | 现象 | 处理 |
+|---|---|---|
+| `services.gradle.org`、`dl.google.com` 不可达 | `Could not get resource ... Connection refused` | `init-mirrors.gradle` 把 buildscript 与项目仓库全指向阿里云、腾讯镜像 |
+| 只装了 android-36，没有 35/34 | `Failed to find Build Tools revision 34.0.0` | `compileSdk`、`buildToolsVersion` 统一抬到 36 |
+| 工程目录含中文「背诵题库」 | `Your project path contains non-ASCII characters` | `android.overridePathCheck=true` |
+
+`npx cap sync android` 会重写部分 Gradle 文件，每次同步后重跑 `patch_android_mirror.py` 即可。
 
 发行版自检：
 

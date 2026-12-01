@@ -955,3 +955,15 @@ kbd{
   .trow{grid-template-columns:70px 1fr 62px}
   .keys{grid-template-columns:1fr}
 }
+
+/* ===== 手机竖屏（安卓壳 / 窄窗口）：顶栏与分段按钮不能被压成竖排 ===== */
+@media (max-width:480px){
+  .tab{padding:6px 9px;font-size:12.5px;white-space:nowrap}
+  .tabs{gap:1px;padding:2px}
+  .topstats{gap:12px}
+  .theme-pick{flex-wrap:wrap}
+  .theme-pick .ghost-btn{white-space:nowrap}
+  .ghost-btn,.chip{white-space:nowrap}
+  .stem{font-size:17px}
+  .rc-stem{font-size:16px}
+}

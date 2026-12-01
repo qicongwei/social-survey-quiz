@@ -18,3 +18,13 @@ _tools/dump_*.txt
 
 # 根目录预览图（仓库内使用 docs/preview.png）
 界面预览.png
+
+# 安卓壳（Capacitor）：依赖、拷贝出来的前端、Gradle 缓存都不入库
+mobile/node_modules/
+mobile/www/
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+mobile/android/.idea/
+mobile/android/app/src/main/assets/public/

@@ -58,7 +58,8 @@ def call(method, url, payload=None, raw=None, ctype="application/json"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tag", required=True)
-    ap.add_argument("--zip", required=True)
+    ap.add_argument("--zip", required=True, action="append",
+                    help="可重复传入：发布包可以有多个（桌面 zip + 安卓 apk）")
     ap.add_argument("--notes", default="")
     a = ap.parse_args()
 
@@ -68,21 +69,21 @@ def main():
         print("没有可用 token")
         return 1
 
-    name = os.path.basename(a.zip)
-    # 附件名必须是纯 ASCII，GitHub 会把中文剥掉
-    if not all(ord(c) < 128 for c in name):
-        print("附件名含非 ASCII：" + name)
-        return 1
+    for zp in a.zip:
+        if not all(ord(c) < 128 for c in os.path.basename(zp)):
+            print("附件名含非 ASCII：" + os.path.basename(zp))
+            return 1
 
     st, rel = call("GET", "%s/repos/%s/%s/releases/tags/%s" % (API, OWNER, REPO, a.tag))
     if st == 200:
         rid = rel["id"]
         print("Release 已存在 id=%s，清理同名附件" % rid)
+        want = {os.path.basename(z) for z in a.zip}
         st2, assets = call("GET", "%s/repos/%s/%s/releases/%s/assets" % (API, OWNER, REPO, rid))
         for it in assets if isinstance(assets, list) else []:
-            if it.get("name") == name:
+            if it.get("name") in want:
                 call("DELETE", "%s/repos/%s/%s/releases/assets/%s" % (API, OWNER, REPO, it["id"]))
-                print("  删旧附件", name)
+                print("  删旧附件", it.get("name"))
     else:
         body = a.notes or ("版本 %s" % a.tag)
         st, rel = call("POST", "%s/repos/%s/%s/releases" % (API, OWNER, REPO), {
@@ -98,17 +99,20 @@ def main():
         rid = rel["id"]
         print("已建 Release id=%s" % rid)
 
-    size = os.path.getsize(a.zip)
-    print("上传 %s（%.1f MB）…" % (name, size / 1048576.0))
-    with open(a.zip, "rb") as f:
-        raw = f.read()
-    st, asset = call("POST",
-                     "%s/repos/%s/%s/releases/%s/assets?name=%s" % (UPLOAD, OWNER, REPO, rid, name),
-                     raw=raw, ctype="application/zip")
-    if st not in (200, 201):
-        print("上传失败", st, asset)
-        return 1
-    print("完成：%s  state=%s  size=%s" % (asset.get("browser_download_url"), asset.get("state"), asset.get("size")))
+    for zp in a.zip:
+        name = os.path.basename(zp)
+        size = os.path.getsize(zp)
+        ctype = "application/vnd.android.package-archive" if name.endswith(".apk") else "application/zip"
+        print("上传 %s（%.1f MB）…" % (name, size / 1048576.0))
+        with open(zp, "rb") as f:
+            raw = f.read()
+        st, asset = call("POST",
+                         "%s/repos/%s/%s/releases/%s/assets?name=%s" % (UPLOAD, OWNER, REPO, rid, name),
+                         raw=raw, ctype=ctype)
+        if st not in (200, 201):
+            print("上传失败", st, asset)
+            return 1
+        print("  完成：%s  size=%s" % (asset.get("browser_download_url"), asset.get("size")))
     print("Release 页面：https://github.com/%s/%s/releases/tag/%s" % (OWNER, REPO, a.tag))
     return 0
 
